@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Habit Tracker with Streak</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      text-align: center;
+      padding: 30px;
+    }
+    h1 {
+      color: #333;
+    }
+    #habitInput, #timeInput {
+      padding: 10px;
+      margin: 5px;
+    }
+    #addBtn {
+      padding: 10px 15px;
+      margin-left: 5px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    #addBtn:hover {
+      background: #45a049;
+    }
+    ul {
+      list-style-type: none;
+      padding: 0;
+      margin-top: 20px;
+    }
+    li {
+      background: white;
+      padding: 10px;
+      margin: 5px auto;
+      width: 350px;
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .done {
+      text-decoration: line-through;
+      color: gray;
+    }
+    .buttons {
+      margin-top: 8px;
+    }
+    button {
+      margin: 0 3px;
+      padding: 5px 10px;
+      border: none;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .completeBtn {
+      background: #2196F3;
+      color: white;
+    }
+    .deleteBtn {
+      background: #f44336;
+      color: white;
+    }
+    small {
+      color: #555;
+      font-size: 12px;
+    }
+    .streak {
+      color: #e67e22;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Habit Tracker ⏰🔥</h1>
+  <input type="text" id="habitInput" placeholder="Enter a habit...">
+  <input type="time" id="timeInput">
+  <button id="addBtn">Add Habit</button>
+  
+  <ul id="habitList"></ul>
+
+  <!-- Bell Sound -->
+  <audio id="bell" src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg"></audio>
+
+  <script>
+    const addBtn = document.getElementById("addBtn");
+    const habitInput = document.getElementById("habitInput");
+    const timeInput = document.getElementById("timeInput");
+    const habitList = document.getElementById("habitList");
+    const bell = document.getElementById("bell");
+
+    // Load saved habits
+    let reminders = JSON.parse(localStorage.getItem("habits")) || [];
+    window.onload = function() {
+      reminders.forEach(habit => renderHabit(habit));
+    };
+
+    // Add new habit
+    addBtn.addEventListener("click", function() {
+      const habitText = habitInput.value.trim();
+      const habitTime = timeInput.value;
+
+      if (habitText === "" || habitTime === "") return;
+
+      const now = new Date();
+      const timeString = now.toLocaleString();
+
+      const newHabit = {
+        text: habitText,
+        date: timeString,
+        time: habitTime,
+        done: false,
+        streak: 0,
+        lastDone: null
+      };
+
+      renderHabit(newHabit);
+      saveHabit(newHabit);
+
+      habitInput.value = "";
+      timeInput.value = "";
+    });
+
+    // Render habit
+    function renderHabit(habit) {
+      const li = document.createElement("li");
+
+      const text = document.createElement("div");
+      text.textContent = habit.text;
+      if (habit.done) text.classList.add("done");
+
+      const timestamp = document.createElement("small");
+      timestamp.textContent = "Added on: " + habit.date + " | Reminder: " + habit.time;
+
+      const streakEl = document.createElement("div");
+      streakEl.className = "streak";
+      streakEl.textContent = "🔥 Streak: " + habit.streak + " days";
+
+      const buttonsDiv = document.createElement("div");
+      buttonsDiv.className = "buttons";
+
+      const completeBtn = document.createElement("button");
+      completeBtn.textContent = "✅ Done";
+      completeBtn.className = "completeBtn";
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "❌ Delete";
+      deleteBtn.className = "deleteBtn";
+
+      // Mark as done with streak logic
+      completeBtn.addEventListener("click", function() {
+        const today = new Date().toDateString();
+
+        if (habit.lastDone !== today) {
+          if (habit.lastDone === null) {
+            habit.streak = 1;
+          } else {
+            const last = new Date(habit.lastDone);
+            const diff = (new Date(today) - last) / (1000 * 60 * 60 * 24);
+            if (diff === 1) {
+              habit.streak += 1;
+            } else {
+              habit.streak = 1; // reset streak if skipped
+            }
+          }
+          habit.lastDone = today;
+        }
+
+        text.classList.add("done");
+        streakEl.textContent = "🔥 Streak: " + habit.streak + " days";
+        updateHabit(habit);
+      });
+
+      // Delete habit
+      deleteBtn.addEventListener("click", function() {
+        habitList.removeChild(li);
+        deleteHabit(habit);
+      });
+
+      buttonsDiv.appendChild(completeBtn);
+      buttonsDiv.appendChild(deleteBtn);
+
+      li.appendChild(text);
+      li.appendChild(timestamp);
+      li.appendChild(streakEl);
+      li.appendChild(buttonsDiv);
+
+      habitList.appendChild(li);
+    }
+
+    // Save to LocalStorage
+    function saveHabit(habit) {
+      reminders.push(habit);
+      localStorage.setItem("habits", JSON.stringify(reminders));
+    }
+
+    // Update habit in LocalStorage
+    function updateHabit(updatedHabit) {
+      reminders = reminders.map(h => h.text === updatedHabit.text ? updatedHabit : h);
+      localStorage.setItem("habits", JSON.stringify(reminders));
+    }
+
+    // Delete habit from LocalStorage
+    function deleteHabit(habit) {
+      reminders = reminders.filter(h => h.text !== habit.text);
+      localStorage.setItem("habits", JSON.stringify(reminders));
+    }
+
+    // Reminder checker
+    setInterval(() => {
+      const now = new Date();
+      const currentTime = now.toTimeString().slice(0,5); // HH:MM format
+
+      reminders.forEach(reminder => {
+        if (reminder.time === currentTime) {
+          alert("Reminder: " + reminder.text);
+          bell.play();
+        }
+      });
+    }, 60000);
+  </script>
+</body>
+</html>
